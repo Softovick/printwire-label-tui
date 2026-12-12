@@ -189,6 +189,19 @@ cargo build --release
 The tests cover all three label sizes, ink presence, overflow rejection,
 over-dense QR rejection and a TUI render smoke test. CI does not access BLE.
 
+## Releases
+
+Releases are tag-driven. The tag must match `Cargo.toml`:
+
+```bash
+git push origin main
+git tag -a v0.1.0 -m "v0.1.0"
+git push origin v0.1.0
+```
+
+The `Release` workflow builds Linux x86_64, Windows x86_64, macOS Apple
+Silicon and Intel archives, adds `SHA256SUMS`, and publishes a GitHub Release.
+
 ## Limitations
 
 - A graphics-capable terminal is needed for a crisp preview; halfblocks is a

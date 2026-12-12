@@ -192,6 +192,19 @@ cargo build --release
 Тесты проверяют три размера этикеток, наличие краски, отказ при переполнении
 текста, слишком плотный QR и smoke-тест отрисовки TUI. CI не обращается к BLE.
 
+## Релизы
+
+Релизы запускаются тегом; тег должен совпадать с `Cargo.toml`:
+
+```bash
+git push origin main
+git tag -a v0.1.0 -m "v0.1.0"
+git push origin v0.1.0
+```
+
+Workflow `Release` собирает архивы для Linux x86_64, Windows x86_64, macOS
+Apple Silicon и Intel, добавляет `SHA256SUMS` и публикует GitHub Release.
+
 ## Ограничения
 
 - Для чёткого превью нужен терминал с Kitty/iTerm2/Sixel graphics protocol.
