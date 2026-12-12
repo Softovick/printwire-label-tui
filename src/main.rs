@@ -61,6 +61,7 @@ struct Field {
 #[derive(Clone, Copy)]
 enum Tone {
     Info,
+    Warning,
     Ok,
     Error,
 }
@@ -393,11 +394,22 @@ impl Field {
     }
 }
 
-fn is_ghostty() -> bool {
-    matches!(std::env::var("TERM_PROGRAM").as_deref(), Ok("ghostty"))
+fn is_kitty_terminal() -> bool {
+    std::env::var_os("KITTY_WINDOW_ID").is_some()
         || std::env::var("TERM")
-            .map(|term| term.contains("ghostty"))
+            .map(|term| term.contains("kitty") || term.contains("ghostty"))
             .unwrap_or(false)
+        || matches!(
+            std::env::var("TERM_PROGRAM").as_deref(),
+            Ok("ghostty") | Ok("kitty")
+        )
+}
+
+fn is_konsole() -> bool {
+    // Konsole implements iTerm2 inline images. Its Kitty mode lacks the
+    // unicode placeholders ratatui-image needs, and its Sixel has a
+    // cell-clearing bug, so iTerm2 is the safe protocol there.
+    std::env::var("KONSOLE_VERSION").is_ok_and(|v| !v.is_empty())
 }
 
 fn main() -> Result<()> {
@@ -411,13 +423,22 @@ fn main() -> Result<()> {
 fn run(terminal: &mut DefaultTerminal, args: Args) -> Result<()> {
     let mut picker = Picker::from_query_stdio().unwrap_or_else(|_| Picker::halfblocks());
     let mut forced_kitty = false;
+    let mut forced_iterm2 = false;
+    let mut auto_halfblocks = false;
     match args.protocol {
         ProtocolArg::Auto => {
             // TERM is often "dumb" inside multiplexers/agents even when the
-            // outer terminal is Ghostty. Do not silently fall back to halfblocks.
-            if picker.protocol_type() == ProtocolType::Halfblocks && is_ghostty() {
-                picker.set_protocol_type(ProtocolType::Kitty);
-                forced_kitty = true;
+            // outer terminal is Kitty/Ghostty. Do not silently fall back.
+            if picker.protocol_type() == ProtocolType::Halfblocks {
+                if is_kitty_terminal() {
+                    picker.set_protocol_type(ProtocolType::Kitty);
+                    forced_kitty = true;
+                } else if is_konsole() {
+                    picker.set_protocol_type(ProtocolType::Iterm2);
+                    forced_iterm2 = true;
+                } else {
+                    auto_halfblocks = true;
+                }
             }
         }
         ProtocolArg::Kitty => picker.set_protocol_type(ProtocolType::Kitty),
@@ -428,8 +449,15 @@ fn run(terminal: &mut DefaultTerminal, args: Args) -> Result<()> {
     let mut app = App::new(picker);
     if forced_kitty {
         app.set_status(
-            "Терминал не ответил на запрос; для Ghostty включён Kitty.",
+            "Терминал не ответил на запрос; для Kitty/Ghostty включён Kitty.",
             Tone::Info,
+        );
+    } else if forced_iterm2 {
+        app.set_status("Konsole: включён iTerm2 graphics protocol.", Tone::Info);
+    } else if auto_halfblocks {
+        app.set_status(
+            "Превью блочное: терминал без Kitty/iTerm2/Sixel; Ctrl+S — точный PNG.",
+            Tone::Warning,
         );
     }
     while !app.quit {
@@ -481,6 +509,7 @@ fn ui(frame: &mut Frame<'_>, app: &mut App) {
 
     let status_color = match app.tone {
         Tone::Info => Color::Gray,
+        Tone::Warning => Color::Yellow,
         Tone::Ok => Color::Green,
         Tone::Error => Color::Red,
     };

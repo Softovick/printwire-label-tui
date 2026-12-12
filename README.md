@@ -60,9 +60,9 @@ cargo run --release -- --protocol kitty
 ```
 
 Available values: `auto`, `kitty`, `iterm2`, `sixel`, `halfblocks`. `auto`
-queries the terminal first, then forces Kitty for Ghostty
-(`TERM_PROGRAM=ghostty`) if the query failed. `halfblocks` works everywhere but
-looks blocky; it is only a fallback.
+queries the terminal first, then forces Kitty for Ghostty/Kitty
+(`TERM_PROGRAM=ghostty`, `KITTY_WINDOW_ID`) if the query failed. `halfblocks`
+works in most modern terminals but looks blocky; it is only a fallback.
 
 ## Usage
 
@@ -113,6 +113,27 @@ FunPrint phone app, the TUI shows an error and stays responsive.
 into character cells. The preview uses `FilterType::Nearest`. The saved and
 printed image stays at the native 384-dot width, so QR modules remain exact.
 
+A terminal can render image pixels only if it implements a graphics protocol;
+the application cannot add that capability. `omp` has the same limitation: it
+looks sharp in Ghostty because Ghostty supports Kitty, and falls back in
+terminals without a protocol.
+
+| Terminal | Protocol | Quality |
+|---|---|---|
+| Ghostty, Kitty | Kitty | exact |
+| WezTerm, iTerm2, Rio, Konsole | iTerm2 | exact |
+| xterm with `-ti 340`, foot, mlterm | Sixel | exact |
+| Alacritty, Apple Terminal, bare conhost | halfblocks | blocky |
+| Windows Terminal without Sixel/Kitty passthrough | halfblocks | blocky |
+| tmux/screen without passthrough | depends | often blocky |
+
+Konsole is detected by `KONSOLE_VERSION` and mapped to iTerm2 on purpose: its
+Kitty mode lacks the Unicode placeholders required by `ratatui-image`, and its
+Sixel implementation does not clear image cells correctly.
+
+If automatic detection chooses `halfblocks`, the TUI warns about approximate
+preview. Use `Ctrl+S` for an exact PNG, or run in a graphics-capable terminal.
+
 ## Why Rust for the TUI
 
 | Criterion | Go TUI | Rust TUI |
@@ -148,7 +169,7 @@ over-dense QR rejection and a TUI render smoke test. CI does not access BLE.
 ## Limitations
 
 - A graphics-capable terminal is needed for a crisp preview; halfblocks is a
-  fallback.
+  fallback and cannot preserve QR module detail.
 - The MXW01 has no label-gap sensor, so the first label must be aligned by hand.
 - Close FunPrint on the phone before printing from the PC.
 - Specifications use a single-line `;`-separated editor, not a multiline one.
