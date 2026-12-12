@@ -23,6 +23,22 @@ The TUI uses the Rust driver from
 [`printwire-rs`](https://github.com/softovick/printwire-rs). The driver handles
 BLE discovery, status, battery, image conversion, paper sizes and print jobs.
 
+## Screenshots
+
+<p align="center">
+  <img src="assets/tui-layout.png" alt="printwire-label-tui layout with a live label preview" width="900">
+</p>
+
+Layout of the TUI with the actual label preview. In a real terminal the label
+is drawn with Kitty/iTerm2 graphics; unsupported terminals fall back to
+halfblocks.
+
+<p align="center">
+  <img src="assets/label-50x30.png" alt="Example 50x30 mm product label with a QR code" width="384">
+</p>
+
+Example 50×30 mm label rendered by the same code path used for printing.
+
 ## Requirements
 
 - Rust 1.86 or newer.
@@ -150,7 +166,7 @@ preview. Use `Ctrl+S` for an exact PNG, or run in a graphics-capable terminal.
 ```text
 src/main.rs    TUI state, input handling, print worker
 src/render.rs  label renderer: font layout, wrapping, QR, paper sizes
-assets/        embedded Go font and its license
+assets/        embedded Go font, its license, TUI layout and label examples
 Cargo.toml     application manifest; driver pinned by git revision
 ```
 
