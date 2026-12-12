@@ -56,6 +56,13 @@ sudo systemctl enable --now bluetooth
 
 ## Установка
 
+Готовые сборки для Linux x86_64, Windows x86_64, macOS Apple Silicon и Intel
+лежат в [Releases](https://github.com/softovick/printwire-label-tui/releases).
+Скачай архив для своей платформы, распакуй и запусти
+`printwire-label-tui`. Сборки macOS не подписаны.
+
+Или установка из исходников:
+
 ```bash
 cargo install --git https://github.com/softovick/printwire-label-tui
 printwire-label-tui
