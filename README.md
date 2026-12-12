@@ -1,0 +1,160 @@
+# printwire-label-tui
+
+**English** · [Русский](README.ru.md)
+
+Terminal label designer for **MXW01 / FunPrint** BLE thermal printers. No browser,
+HTML or JavaScript: edit a product label, see it in the terminal, save a PNG, or
+print it directly over BLE.
+
+[![CI](https://github.com/softovick/printwire-label-tui/actions/workflows/ci.yml/badge.svg)](https://github.com/softovick/printwire-label-tui/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
+## Features
+
+- Product label with name, specifications, serial number and QR code.
+- Label sizes: 50×30, 40×30 and 30×20 mm.
+- Terminal preview through `ratatui-image`: Kitty, iTerm2 or Sixel graphics.
+- `Ctrl+S` saves `labels/<serial>.png` without a printer.
+- `Ctrl+P` connects to the first MXW01 and prints the current label.
+- Automatic text wrapping and shrinking; no manual pixel positioning.
+- Character-set independent rendering via an embedded Go font.
+
+The TUI uses the Rust driver from
+[`printwire-rs`](https://github.com/softovick/printwire-rs). The driver handles
+BLE discovery, status, battery, image conversion, paper sizes and print jobs.
+
+## Requirements
+
+- Rust 1.86 or newer.
+- A terminal with a graphics protocol for a crisp preview. Ghostty, Kitty,
+  WezTerm and iTerm2 work. Other terminals fall back to colored halfblocks.
+- Linux BLE dependencies:
+
+```bash
+sudo apt install libdbus-1-dev pkg-config bluez
+sudo systemctl enable --now bluetooth
+```
+
+- An MXW01 / FunPrint printer for direct printing. Designing and saving a PNG
+  works without one.
+
+## Install
+
+```bash
+cargo install --git https://github.com/softovick/printwire-label-tui
+printwire-label-tui
+```
+
+Or build from source:
+
+```bash
+git clone https://github.com/softovick/printwire-label-tui
+cd printwire-label-tui
+cargo run --release
+```
+
+If the terminal does not answer the graphics-protocol query but is Ghostty:
+
+```bash
+cargo run --release -- --protocol kitty
+```
+
+Available values: `auto`, `kitty`, `iterm2`, `sixel`, `halfblocks`. `auto`
+queries the terminal first, then forces Kitty for Ghostty
+(`TERM_PROGRAM=ghostty`) if the query failed. `halfblocks` works everywhere but
+looks blocky; it is only a fallback.
+
+## Usage
+
+```text
+Tab / Shift+Tab   next / previous field
+← / →             change label size or copy count
+Ctrl+S            save PNG to labels/<serial>.png
+Ctrl+P            connect to the printer and print
+Ctrl+Q            quit
+```
+
+Specifications are entered on one line, with `;` separating lines:
+
+```text
+BLE 5.0 · 203 dpi;48 mm · USB-C
+```
+
+This produces two lines on the label.
+
+### Save first, print through the CLI
+
+Press `Ctrl+S`. The TUI shows the exact CLI command.
+
+Install the CLI once:
+
+```bash
+cargo install --git https://github.com/softovick/printwire-rs
+```
+
+Then print the saved PNG:
+
+```bash
+printwire image --paper label50x30 --fit none --dither none labels/MXW01-2026-0001.png
+```
+
+`--fit none --dither none` are required: the PNG is already an exact-size
+1-bit label and must not be scaled or dithered again.
+
+### Print directly
+
+Press `Ctrl+P`. Leave the “Printer” field empty to autodiscover the first
+MXW01, or enter a MAC address. If the printer is off or still connected to the
+FunPrint phone app, the TUI shows an error and stays responsive.
+
+## Preview quality
+
+`ratatui-image` sends the label as terminal graphics instead of resampling it
+into character cells. The preview uses `FilterType::Nearest`. The saved and
+printed image stays at the native 384-dot width, so QR modules remain exact.
+
+## Why Rust for the TUI
+
+| Criterion | Go TUI | Rust TUI |
+|---|---|---|
+| Forms | Bubble Tea / Bubbles provide inputs, lists and textareas | Ratatui requires manual field state and editing |
+| Image preview | No mature `ratatui-image` equivalent; implement Kitty/iTerm2/Sixel or use `viuer`, which draws outside the layout | `ratatui-image`: Kitty, iTerm2, Sixel, halfblocks and terminal font-size query |
+| Ghostty | Kitty protocol must be implemented manually | Supported directly, including unicode placeholders |
+| Printing | `printwire-go` | `printwire-rs` |
+| Build | Static binary and simple cross-compilation | Slower builds; Linux needs D-Bus headers for btleplug |
+| Result | Better for browser forms | Chosen here for terminal preview quality |
+
+## Repository layout
+
+```text
+src/main.rs    TUI state, input handling, print worker
+src/render.rs  label renderer: font layout, wrapping, QR, paper sizes
+assets/        embedded Go font and its license
+Cargo.toml     application manifest; driver pinned by git revision
+```
+
+## Checks
+
+```bash
+cargo fmt --check
+cargo clippy --all-targets -- -D warnings
+cargo test
+cargo build --release
+```
+
+The tests cover all three label sizes, ink presence, overflow rejection,
+over-dense QR rejection and a TUI render smoke test. CI does not access BLE.
+
+## Limitations
+
+- A graphics-capable terminal is needed for a crisp preview; halfblocks is a
+  fallback.
+- The MXW01 has no label-gap sensor, so the first label must be aligned by hand.
+- Close FunPrint on the phone before printing from the PC.
+- Specifications use a single-line `;`-separated editor, not a multiline one.
+- Physical printing on a real printer was not part of the automated checks.
+
+## License
+
+MIT — see [LICENSE](LICENSE). The embedded Go font is covered by
+[assets/LICENSE-Go-Font.txt](assets/LICENSE-Go-Font.txt).

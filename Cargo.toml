@@ -1,0 +1,23 @@
+[package]
+name = "printwire-label-tui"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.86"
+license = "MIT"
+description = "Terminal label designer for MXW01 thermal printers"
+repository = "https://github.com/softovick/printwire-label-tui"
+readme = "README.md"
+keywords = ["printer", "thermal-printer", "tui", "ratatui", "mxw01"]
+categories = ["command-line-utilities", "hardware-support"]
+publish = false
+
+[dependencies]
+ab_glyph = "0.2"
+anyhow = "1"
+clap = { version = "4", features = ["derive"] }
+image = { version = "0.25", default-features = false, features = ["png"] }
+printwire = { git = "https://github.com/softovick/printwire-rs", rev = "93c490b" }
+qrcode = { version = "0.15", default-features = false, features = ["std"] }
+ratatui = "0.30"
+ratatui-image = { version = "12", default-features = false, features = ["crossterm"] }
+tokio = { version = "1", features = ["rt", "time"] }
