@@ -199,8 +199,8 @@ cargo build --release
 
 ```bash
 git push origin main
-git tag -a v0.1.0 -m "v0.1.0"
-git push origin v0.1.0
+git tag -a v0.2.0 -m "v0.2.0"
+git push origin v0.2.0
 ```
 
 Workflow `Release` собирает архивы для Linux x86_64, Windows x86_64, macOS

@@ -197,8 +197,8 @@ Releases are tag-driven. The tag must match `Cargo.toml`:
 
 ```bash
 git push origin main
-git tag -a v0.1.0 -m "v0.1.0"
-git push origin v0.1.0
+git tag -a v0.2.0 -m "v0.2.0"
+git push origin v0.2.0
 ```
 
 The `Release` workflow builds Linux x86_64, Windows x86_64, macOS Apple
