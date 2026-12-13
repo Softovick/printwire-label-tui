@@ -13,6 +13,7 @@ print it directly over BLE.
 
 - Product label with name, specifications, serial number and QR code.
 - Label sizes: 50×30, 40×30 and 30×20 mm.
+- Paper type: continuous roll or die-cut labels with gaps.
 - Terminal preview through `ratatui-image`: Kitty, iTerm2 or Sixel graphics.
 - `Ctrl+S` saves `labels/<serial>.png` without a printer.
 - `Ctrl+P` connects to the first MXW01 and prints the current label.
@@ -91,7 +92,7 @@ works in most modern terminals but looks blocky; it is only a fallback.
 
 ```text
 Tab / Shift+Tab   next / previous field
-← / →             change label size or copy count
+← / →             change label size, paper type or copy count
 Ctrl+S            save PNG to labels/<serial>.png
 Ctrl+P            connect to the printer and print
 Ctrl+Q            quit
@@ -187,7 +188,8 @@ cargo build --release
 ```
 
 The tests cover all three label sizes, ink presence, overflow rejection,
-over-dense QR rejection and a TUI render smoke test. CI does not access BLE.
+over-dense QR rejection, copy stacking and a TUI render smoke test. CI does not
+access BLE.
 
 ## Releases
 
@@ -206,7 +208,8 @@ Silicon and Intel archives, adds `SHA256SUMS`, and publishes a GitHub Release.
 
 - A graphics-capable terminal is needed for a crisp preview; halfblocks is a
   fallback and cannot preserve QR module detail.
-- The MXW01 has no label-gap sensor, so the first label must be aligned by hand.
+- Gap mode prints one job per label and relies on the printer's own feed; align
+  the first label by hand.
 - Close FunPrint on the phone before printing from the PC.
 - Specifications use a single-line `;`-separated editor, not a multiline one.
 - Physical printing on a real printer was not part of the automated checks.

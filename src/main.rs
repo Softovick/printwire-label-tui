@@ -8,7 +8,7 @@ use std::time::Duration;
 
 use anyhow::{Context, Result};
 use clap::{Parser, ValueEnum};
-use image::{DynamicImage, GrayImage};
+use image::{DynamicImage, GrayImage, Luma};
 use printwire::Paper;
 use ratatui::crossterm::event::{self, Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
 use ratatui::layout::{Constraint, Direction, Layout, Rect};
@@ -58,6 +58,12 @@ struct Field {
     kind: FieldKind,
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum PaperMode {
+    Continuous,
+    Gap,
+}
+
 #[derive(Clone, Copy)]
 enum Tone {
     Info,
@@ -71,6 +77,7 @@ struct App {
     fields: Vec<Field>,
     focus: usize,
     paper_idx: usize,
+    paper_mode: PaperMode,
     copies: u8,
     preview: Option<StatefulProtocol>,
     image: Option<GrayImage>,
@@ -100,6 +107,7 @@ impl App {
             fields,
             focus: 0,
             paper_idx: 0,
+            paper_mode: PaperMode::Gap,
             copies: 1,
             preview: None,
             image: None,
@@ -152,11 +160,11 @@ impl App {
     }
 
     fn next_focus(&mut self) {
-        self.focus = (self.focus + 1) % 7;
+        self.focus = (self.focus + 1) % 8;
     }
 
     fn prev_focus(&mut self) {
-        self.focus = (self.focus + 6) % 7;
+        self.focus = (self.focus + 7) % 8;
     }
 
     fn edit_left(&mut self) {
@@ -166,6 +174,13 @@ impl App {
             return;
         }
         if self.focus == 6 {
+            self.paper_mode = match self.paper_mode {
+                PaperMode::Continuous => PaperMode::Gap,
+                PaperMode::Gap => PaperMode::Continuous,
+            };
+            return;
+        }
+        if self.focus == 7 {
             self.copies = self.copies.saturating_sub(1).max(1);
             return;
         }
@@ -181,6 +196,13 @@ impl App {
             return;
         }
         if self.focus == 6 {
+            self.paper_mode = match self.paper_mode {
+                PaperMode::Continuous => PaperMode::Gap,
+                PaperMode::Gap => PaperMode::Continuous,
+            };
+            return;
+        }
+        if self.focus == 7 {
             self.copies = max(1, self.copies.saturating_add(1));
             return;
         }
@@ -275,6 +297,7 @@ impl App {
         };
         let paper = self.paper();
         let copies = self.copies;
+        let continuous = self.paper_mode == PaperMode::Continuous;
         let address = self.fields[4].value.trim().to_string();
         let address = if address.is_empty() {
             None
@@ -296,20 +319,42 @@ impl App {
                     let printer =
                         printwire::Printer::open(address.as_deref(), Duration::from_secs(20))
                             .await?;
-                    let img = DynamicImage::ImageLuma8(img);
                     let opts = printwire::ImageOptions {
                         fit: printwire::Fit::Exact,
                         dither: printwire::Dither::None,
                         threshold: 128,
                         ..Default::default()
                     };
-                    for _ in 0..copies {
-                        printer
-                            .print_image(&img, &opts, printwire::Job::new(paper))
-                            .await?;
+                    if continuous {
+                        let stacked = stack_labels(&img, copies, paper.gap);
+                        let paper = printwire::Paper {
+                            name: "batch",
+                            width_mm: paper.width_mm,
+                            printable_width: paper.printable_width,
+                            label_height: 0,
+                            gap: 0,
+                        };
+                        let img = DynamicImage::ImageLuma8(stacked);
+                        let job = printwire::Job {
+                            feed: -1,
+                            ..printwire::Job::new(paper)
+                        };
+                        printer.print_image(&img, &opts, job).await?;
+                    } else {
+                        let img = DynamicImage::ImageLuma8(img);
+                        for _ in 0..copies {
+                            printer
+                                .print_image(&img, &opts, printwire::Job::new(paper))
+                                .await?;
+                        }
                     }
                     printer.close().await?;
-                    Ok(format!("Напечатано этикеток: {copies}"))
+                    let mode = if continuous {
+                        "непрерывная"
+                    } else {
+                        "с зазорами"
+                    };
+                    Ok(format!("Напечатано этикеток: {copies} ({mode})"))
                 })
             })();
             let _ = tx.send(result);
@@ -519,7 +564,7 @@ fn ui(frame: &mut Frame<'_>, app: &mut App) {
             Style::default().fg(status_color),
         )),
         Line::from(Span::styled(
-            " Tab/Shift+Tab — поле · ←/→ — размер/копии · Ctrl+S — PNG · Ctrl+P — печать · Ctrl+Q — выход",
+            " Tab/Shift+Tab — поле · ←/→ — размер/бумага/копии · Ctrl+S — PNG · Ctrl+P — печать · Ctrl+Q — выход",
             Style::default().fg(Color::DarkGray),
         )),
     ])
@@ -577,7 +622,23 @@ fn render_form(frame: &mut Frame<'_>, area: Rect, app: &App) {
             },
         ),
     ]));
-    let copies_focused = app.focus == 6;
+    let mode_focused = app.focus == 6;
+    let mode = match app.paper_mode {
+        PaperMode::Continuous => "Непрерывная",
+        PaperMode::Gap => "С зазорами",
+    };
+    lines.push(Line::from(vec![
+        Span::styled("Бумага        ", Style::default().fg(Color::DarkGray)),
+        Span::styled(
+            format!("{mode:<12} ←/→"),
+            if mode_focused {
+                Style::default().fg(Color::Black).bg(Color::Cyan)
+            } else {
+                Style::default().fg(Color::White)
+            },
+        ),
+    ]));
+    let copies_focused = app.focus == 7;
     lines.push(Line::from(vec![
         Span::styled("Копии         ", Style::default().fg(Color::DarkGray)),
         Span::styled(
@@ -690,6 +751,18 @@ fn file_stem(serial: &str) -> String {
     }
 }
 
+fn stack_labels(img: &GrayImage, copies: u8, gap: usize) -> GrayImage {
+    let copies = copies.max(1) as usize;
+    let width = img.width();
+    let height = img.height() as usize;
+    let total = height * copies + gap * (copies - 1);
+    let mut out = GrayImage::from_pixel(width, total as u32, Luma([255]));
+    for i in 0..copies {
+        image::imageops::replace(&mut out, img, 0, (i * (height + gap)) as i64);
+    }
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -702,5 +775,18 @@ mod tests {
         let backend = TestBackend::new(100, 30);
         let mut terminal = Terminal::new(backend).unwrap();
         terminal.draw(|frame| ui(frame, &mut app)).unwrap();
+        let buffer = terminal.backend().buffer();
+        let text: String = buffer.content.iter().map(|cell| cell.symbol()).collect();
+        assert!(text.contains("Бумага"));
+        assert!(text.contains("С зазорами"));
+    }
+
+    #[test]
+    fn stacks_copies_with_gap() {
+        let img = GrayImage::from_pixel(384, 240, Luma([255]));
+        let out = stack_labels(&img, 3, 16);
+        assert_eq!(out.width(), 384);
+        assert_eq!(out.height(), 240 * 3 + 16 * 2);
+        assert_eq!(stack_labels(&img, 0, 16).height(), 240);
     }
 }
