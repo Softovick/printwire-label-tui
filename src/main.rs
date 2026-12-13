@@ -38,7 +38,10 @@ enum ProtocolArg {
 }
 
 #[derive(Parser, Debug)]
-#[command(about = "Terminal label designer for MXW01 / FunPrint printers")]
+#[command(
+    about = "Terminal label designer for MXW01 / FunPrint printers",
+    version
+)]
 struct Args {
     /// Force a terminal image protocol. Auto queries the terminal.
     #[arg(long, value_enum, default_value_t = ProtocolArg::Auto)]
@@ -536,7 +539,10 @@ fn ui(frame: &mut Frame<'_>, app: &mut App) {
                 .bg(Color::Cyan)
                 .add_modifier(Modifier::BOLD),
         ),
-        Span::raw("  MXW01 / FunPrint · TUI · "),
+        Span::raw(format!(
+            "  MXW01 / FunPrint · TUI · v{} · ",
+            env!("CARGO_PKG_VERSION")
+        )),
         Span::styled(
             format!("{:?}", app.picker.protocol_type()),
             Style::default().fg(Color::Cyan),
