@@ -208,8 +208,8 @@ Silicon and Intel archives, adds `SHA256SUMS`, and publishes a GitHub Release.
 
 - A graphics-capable terminal is needed for a crisp preview; halfblocks is a
   fallback and cannot preserve QR module detail.
-- Gap mode prints one job per label and relies on the printer's own feed; align
-  the first label by hand.
+- Gap mode prints one job per label after F5 calibration; the printer stops at
+  the next gap. Align the first label by hand.
 - Close FunPrint on the phone before printing from the PC.
 - Specifications use a single-line `;`-separated editor, not a multiline one.
 - Physical printing on a real printer was not part of the automated checks.

@@ -364,6 +364,45 @@ impl App {
         });
     }
 
+    fn start_calibrate(&mut self) {
+        if self.paper_mode != PaperMode::Gap {
+            self.set_status("Калибровка нужна только для ленты с зазорами.", Tone::Error);
+            return;
+        }
+        if self.printing {
+            self.set_status("Принтер занят…", Tone::Info);
+            return;
+        }
+        let address = self.fields[4].value.trim().to_string();
+        let address = if address.is_empty() {
+            None
+        } else {
+            Some(address)
+        };
+        let (tx, rx) = mpsc::channel();
+        self.print_rx = Some(rx);
+        self.printing = true;
+        self.set_status("Калибровка: нужна лента с зазорами…", Tone::Info);
+
+        thread::spawn(move || {
+            let result = (|| -> Result<String> {
+                let rt = tokio::runtime::Builder::new_current_thread()
+                    .enable_all()
+                    .build()
+                    .context("tokio runtime")?;
+                rt.block_on(async move {
+                    let printer =
+                        printwire::Printer::open(address.as_deref(), Duration::from_secs(20))
+                            .await?;
+                    printer.calibrate().await?;
+                    printer.close().await?;
+                    Ok("Калибровка завершена".to_string())
+                })
+            })();
+            let _ = tx.send(result);
+        });
+    }
+
     fn poll_print(&mut self) {
         let Some(rx) = &self.print_rx else {
             return;
@@ -417,6 +456,7 @@ impl App {
         }
         match key.code {
             KeyCode::Tab | KeyCode::Down | KeyCode::Enter => self.next_focus(),
+            KeyCode::F(5) => self.start_calibrate(),
             KeyCode::BackTab | KeyCode::Up => self.prev_focus(),
             KeyCode::Left => self.edit_left(),
             KeyCode::Right => self.edit_right(),
@@ -657,6 +697,10 @@ fn render_form(frame: &mut Frame<'_>, area: Rect, app: &App) {
         ),
     ]));
     lines.push(Line::from(""));
+    lines.push(Line::from(Span::styled(
+        "F5 — калибровка ленты с зазорами",
+        Style::default().fg(Color::DarkGray),
+    )));
     lines.push(Line::from(Span::styled(
         "PNG: labels/<serial>.png",
         Style::default().fg(Color::DarkGray),

@@ -1628,8 +1628,8 @@ dependencies = [
 
 [[package]]
 name = "printwire"
-version = "0.1.0"
-source = "git+https://github.com/softovick/printwire-rs?rev=93c490b#93c490b47db8d1623e98bf72608b2d008cfec750"
+version = "0.2.0"
+source = "git+https://github.com/softovick/printwire-rs?rev=5a57a6d6bdf138cda78c58fa734c3a6fc1f1acc6#5a57a6d6bdf138cda78c58fa734c3a6fc1f1acc6"
 dependencies = [
  "ab_glyph",
  "btleplug",
@@ -1642,7 +1642,7 @@ dependencies = [
 
 [[package]]
 name = "printwire-label-tui"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "ab_glyph",
  "anyhow",

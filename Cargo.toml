@@ -1,6 +1,6 @@
 [package]
 name = "printwire-label-tui"
-version = "0.3.0"
+version = "0.4.0"
 edition = "2024"
 rust-version = "1.86"
 license = "MIT"
@@ -16,7 +16,7 @@ ab_glyph = "0.2"
 anyhow = "1"
 clap = { version = "4", features = ["derive"] }
 image = { version = "0.25", default-features = false, features = ["png"] }
-printwire = { git = "https://github.com/softovick/printwire-rs", rev = "93c490b" }
+printwire = { git = "https://github.com/softovick/printwire-rs", rev = "5a57a6d6bdf138cda78c58fa734c3a6fc1f1acc6" }
 qrcode = { version = "0.15", default-features = false, features = ["std"] }
 ratatui = "0.30"
 ratatui-image = { version = "12", default-features = false, features = ["crossterm"] }
